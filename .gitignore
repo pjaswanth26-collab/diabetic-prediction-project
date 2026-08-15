@@ -1,0 +1,17 @@
+# Build artifacts produced by train_model.py
+diabetes_model.pkl
+metrics.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment / editors
+.env
+.vscode/
+.idea/
+.DS_Store

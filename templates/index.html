@@ -12,8 +12,8 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            height: 100vh;
+            justify-content: flex-start;
+            min-height: 100vh;
             background-color: #f4f4f4;
         }
 
@@ -102,6 +102,25 @@
         .social-media img {
             width: 20px;
         }
+
+        #prediction {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        #prediction.ok {
+            background-color: #e8f5e9;
+            color: #256029;
+        }
+
+        #prediction.error {
+            background-color: #fdecea;
+            color: #8b1a10;
+            font-weight: normal;
+        }
     </style>
 </head>
 <body>
@@ -119,28 +138,28 @@
                 <h2>Diabetes Prediction</h2>
                 <form onsubmit="return handleSubmit(event);">
                     <label for="Pregnancies">Pregnancies:</label>
-                    <input type="number" id="Pregnancies" name="Pregnancies" step="0.001">
+                    <input type="number" id="Pregnancies" name="Pregnancies" step="1" min="0" max="25" required>
 
-                    <label for="Glucose">Glucose:</label>
-                    <input type="number" id="Glucose" name="Glucose" step="0.001">
+                    <label for="Glucose">Glucose (mg/dL):</label>
+                    <input type="number" id="Glucose" name="Glucose" step="0.001" min="1" max="400" required>
 
-                    <label for="BloodPressure">Blood Pressure:</label>
-                    <input type="number" id="BloodPressure" name="BloodPressure" step="0.001">
+                    <label for="BloodPressure">Blood Pressure (mm Hg):</label>
+                    <input type="number" id="BloodPressure" name="BloodPressure" step="0.001" min="1" max="200" required>
 
-                    <label for="SkinThickness">Skin Thickness:</label>
-                    <input type="number" id="SkinThickness" name="SkinThickness" step="0.001">
+                    <label for="SkinThickness">Skin Thickness (mm):</label>
+                    <input type="number" id="SkinThickness" name="SkinThickness" step="0.001" min="0" max="110" required>
 
-                    <label for="Insulin">Insulin:</label>
-                    <input type="number" id="Insulin" name="Insulin" step="0.001">
+                    <label for="Insulin">Insulin (mu U/ml):</label>
+                    <input type="number" id="Insulin" name="Insulin" step="0.001" min="0" max="900" required>
 
-                    <label for="BMI">BMI:</label>
-                    <input type="number" id="BMI" name="BMI" step="0.001">
+                    <label for="BMI">BMI (kg/m²):</label>
+                    <input type="number" id="BMI" name="BMI" step="0.001" min="5" max="100" required>
 
                     <label for="DiabetesPedigreeFunction">Diabetes Pedigree Function:</label>
-                    <input type="number" id="DiabetesPedigreeFunction" name="DiabetesPedigreeFunction" step="0.001">
+                    <input type="number" id="DiabetesPedigreeFunction" name="DiabetesPedigreeFunction" step="0.001" min="0" max="3" required>
 
-                    <label for="Age">Age:</label>
-                    <input type="number" id="Age" name="Age" step="0.001">
+                    <label for="Age">Age (years):</label>
+                    <input type="number" id="Age" name="Age" step="1" min="1" max="120" required>
 
                     <button type="submit">Predict</button>
                 </form>
@@ -158,28 +177,46 @@
         </footer>
     </div>
     <script>
-        function handleSubmit(event) {
-            event.preventDefault();
-            const predictionElement = document.getElementById('prediction');
+        const predictionElement = document.getElementById('prediction');
 
+        function show(message, isError) {
+            predictionElement.innerText = message;
+            predictionElement.className = isError ? 'error' : 'ok';
+        }
+
+        async function handleSubmit(event) {
+            event.preventDefault();
+
+            const button = event.target.querySelector('button');
             const formData = new FormData(event.target);
             const data = Object.fromEntries(formData.entries());
 
-            fetch('/predict', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(data),
-            })
-            .then(response => response.json())
-            .then(result => {
-                predictionElement.innerText = `Prediction: ${result.prediction}`;
-            })
-            .catch(error => {
+            button.disabled = true;
+            show('Predicting...', false);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data),
+                });
+                const result = await response.json();
+
+                // The server rejects out-of-range or missing values with a 400
+                // and an explanatory message; surface it instead of "undefined".
+                if (!response.ok) {
+                    show(result.error || 'Prediction failed.', true);
+                    return;
+                }
+
+                const percent = (result.probability * 100).toFixed(1);
+                show(`${result.prediction} (${percent}% likelihood)`, false);
+            } catch (error) {
                 console.error('Error:', error);
-                predictionElement.innerText = 'Error making prediction';
-            });
+                show('Could not reach the server. Please try again.', true);
+            } finally {
+                button.disabled = false;
+            }
         }
     </script>
 </body>
